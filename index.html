@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Number Guessing Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .game-container {
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            padding: 2rem;
+            width: 90%;
+            max-width: 500px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        .game-container:hover {
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
+        }
+        .game-title {
+            color: #3b82f6;
+            margin-bottom: 1.5rem;
+            font-weight: 700;
+            font-size: 1.8rem;
+        }
+        .input-field {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+        .submit-btn {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+        }
+        .submit-btn:hover {
+            background-color: #2563eb;
+            transform: translateY(-2px);
+        }
+        .submit-btn:active {
+            transform: translateY(0);
+        }
+        .message {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-radius: 8px;
+            font-weight: 500;
+        }
+        .hidden {
+            display: none;
+        }
+        .hint {
+            color: #64748b;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+        .attempts {
+            margin-top: 1rem;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1 class="game-title">Number Guessing Game</h1>
+        <div id="intro-screen">
+            <img src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/1d00cde9-a7b6-4d05-a170-444fcb6d9b3f.png" alt="Number guessing game illustration" class="mb-6 rounded-lg" />
+            <p class="mb-6 text-gray-700">I've selected a random number between 1 and 100. You'll get hints after 3 attempts - you have maximum 10 tries per round! Try to win as many rounds as possible!</p>
+            <button id="start-game" class="submit-btn">Start Game</button>
+        </div>
+        
+        <div id="game-screen" class="hidden">
+            <input type="number" id="user-guess" class="input-field" placeholder="Type your guess (1-100) and press Enter" min="1" max="100">
+            <button id="submit-guess" class="submit-btn">Submit Guess</button>
+            <div id="message" class="message"></div>
+            <div id="hint" class="hint"></div>
+            <div id="attempts" class="attempts">Attempts: 0/10</div>
+            <div id="score" class="mt-4 p-4 bg-blue-50 rounded-lg">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="text-left">
+                        <p class="font-semibold">Current Round</p>
+                        <p id="current-score">Score: 0</p>
+                    </div>
+                    <div class="text-left">
+                        <p class="font-semibold">Overall Performance</p>
+                        <p id="overall-score">Wins: 0/0 (0%)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game state
+        const gameState = {
+            targetNumber: null,
+            attempts: 0,
+            maxAttempts: 10,
+            gameActive: false,
+            roundsPlayed: 0,
+            wins: 0,
+            scores: [],
+            currentRoundScore: 0
+        };
+
+        // DOM elements
+        const startGameBtn = document.getElementById('start-game');
+        const gameScreen = document.getElementById('game-screen');
+        const introScreen = document.getElementById('intro-screen');
+        const userGuessInput = document.getElementById('user-guess');
+        const submitGuessBtn = document.getElementById('submit-guess');
+        const messageDiv = document.getElementById('message');
+        const hintDiv = document.getElementById('hint');
+        const attemptsDiv = document.getElementById('attempts');
+        const scoreDiv = document.getElementById('score');
+
+        // Event listeners
+        startGameBtn.addEventListener('click', startGame);
+        submitGuessBtn.addEventListener('click', checkGuess);
+        userGuessInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                checkGuess();
+            }
+        });
+
+        // Initialize the game
+        function startGame() {
+            gameState.targetNumber = Math.floor(Math.random() * 100) + 1;
+            gameState.attempts = 0;
+            gameState.gameActive = true;
+            gameState.roundsPlayed++;
+            updateScoreDisplay();
+            
+            introScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            userGuessInput.focus();
+            
+            updateAttemptsCounter();
+            clearMessages();
+            
+            console.log('Target number (for debugging):', gameState.targetNumber);
+        }
+
+        // Check user's guess
+        function checkGuess() {
+            if (!gameState.gameActive) return;
+            
+            const guess = parseInt(userGuessInput.value);
+            
+            // Validate input
+            if (isNaN(guess) || guess < 1 || guess > 100) {
+                showMessage('⚠️ Please enter a number between 1 and 100', 'text-red-500 bg-red-50');
+                return;
+            }
+            
+            gameState.attempts++;
+            updateAttemptsCounter();
+            
+            if (gameState.attempts >= gameState.maxAttempts) {
+                showMessage(`💔 Game Over! The number was ${gameState.targetNumber}.`, 'text-red-500 bg-red-50');
+                gameState.gameActive = false;
+                setTimeout(() => {
+                    const playAgain = confirm('Would you like to play again?');
+                    if (playAgain) {
+                        startGame();
+                    }
+                }, 1000);
+                return;
+            }
+            
+            if (guess === gameState.targetNumber) {
+                // Correct guess
+                gameState.wins++;
+                updateScoreDisplay();
+                showMessage(`🎉 Congrats! You guessed it in ${gameState.attempts} ${gameState.attempts === 1 ? 'try' : 'tries'}! Score: ${gameState.currentRoundScore * 10} pts`, 'text-green-500 bg-green-50');
+                const emoji = document.createElement('span');
+                emoji.innerHTML = ' ';
+                messageDiv.appendChild(emoji);
+                gameState.gameActive = false;
+                hintDiv.textContent = '';
+                setTimeout(() => {
+                    const playAgain = confirm('Would you like to play again?');
+                    if (playAgain) {
+                        startGame();
+                    }
+                }, 1000);
+            } else {
+                // Incorrect guess
+                if (guess < gameState.targetNumber) {
+                    showMessage(`❌ Too low! (The number is higher than ${guess})`, 'text-yellow-500 bg-yellow-50');
+                } else {
+                    showMessage(`❌ Too high! (The number is lower than ${guess})`, 'text-yellow-500 bg-yellow-50');
+                }
+                
+                // Provide additional hints after 3 attempts
+                if (gameState.attempts >= 3) {
+                    if (gameState.targetNumber % 2 === 0) {
+                        hintDiv.textContent = '💡 Hint: The number is even (divisible by 2)';
+                    } else {
+                        hintDiv.textContent = '💡 Hint: The number is odd (not divisible by 2)';
+                    }
+                }
+                
+                // Highlight the input field
+                userGuessInput.value = '';
+                userGuessInput.focus();
+            }
+        }
+
+        // Helper functions
+        function showMessage(msg, colorClass) {
+            messageDiv.textContent = msg;
+            messageDiv.className = `message ${colorClass}`;
+        }
+
+        function clearMessages() {
+            messageDiv.textContent = '';
+            messageDiv.className = 'message';
+            hintDiv.textContent = '';
+        }
+
+        function updateAttemptsCounter() {
+            attemptsDiv.textContent = `Attempts: ${gameState.attempts}/${gameState.maxAttempts}`;
+        }
+
+        function updateScoreDisplay() {
+            const currentScore = gameState.maxAttempts - gameState.attempts;
+            gameState.currentRoundScore = currentScore > 0 ? currentScore : 0;
+            
+            document.getElementById('current-score').textContent = 
+                `Score: ${gameState.currentRoundScore}/10 (${gameState.currentRoundScore * 10} points)`;
+                
+            const winRate = gameState.roundsPlayed > 0 ? 
+                Math.round((gameState.wins / gameState.roundsPlayed) * 100) : 0;
+                
+            document.getElementById('overall-score').textContent = 
+                `Wins: ${gameState.wins}/${gameState.roundsPlayed} (${winRate}%)`;
+            
+            if (gameState.currentRoundScore > 0) {
+                gameState.scores.push(gameState.currentRoundScore);
+            }
+        }
+    </script>
+</body>
+</html>
